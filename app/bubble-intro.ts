@@ -10,19 +10,20 @@ export type IntroOptions = {
   onEnter: (role: IntroRole) => void;
 };
 
-type Ball = { x: number; y: number; vx: number; vy: number; r: number; cr: number; c1: string; c2: string; emoji?: string; glass?: boolean; rot: number; born: number; ph: number; fq: number };
+type Ball = { x: number; y: number; vx: number; vy: number; r: number; cr: number; icon: number; slot: number; hero: boolean; rot: number; born: number; ph: number; fq: number };
 
-const PALETTE: [string, string][] = [
-  ["#ff6fd8", "#ffd1f3"], ["#7cf05a", "#e2ffcf"], ["#3aa7ff", "#cfeaff"], ["#ffb02e", "#fff0c9"],
-  ["#a66bff", "#eadcff"], ["#ff5a5a", "#ffd6d6"], ["#2ee6c8", "#d0fff6"], ["#d6b988", "#fff4e0"],
-];
-// white, clear glass, black
-const MONO: [string, string][] = [["#e9e6e1", "#ffffff"], ["#ffffff", "#ffffff"], ["#0d1114", "#5a636a"]];
-const EMOJI = ["💈", "✂️", "🪒", "💇‍♂️", "🧔", "✨", "🔥", "💯"];
+// One cached atlas, loaded only in the browser. Public assets respect the Pages base path.
+let orbAtlas: HTMLImageElement | undefined;
+const ANCHORS = [[.20, .22], [.78, .20], [.49, .47], [.20, .76], [.77, .76], [.49, .92]];
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const esc = (s: string) => s.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
 
 export function mountBubbleIntro(host: HTMLElement, opts: IntroOptions): () => void {
+  if (!orbAtlas) {
+    orbAtlas = new Image();
+    orbAtlas.src = `${import.meta.env.BASE_URL}barber-orbs.png`;
+  }
+  const atlas = orbAtlas;
   const name = esc(opts.name || "BARBERS");
   const headline = opts.headline ?? 'עידן חדש<br/>של <span class="bi-accent">תספורת.</span>';
   const subtitle = esc(opts.subtitle ?? "תורים, מחירון וגלריה — הכל במקום אחד.");
@@ -55,7 +56,8 @@ export function mountBubbleIntro(host: HTMLElement, opts: IntroOptions): () => v
   let state: "idle" | "drag" | "fly" | "done" = "idle";
   let p = 0;            // drag progress 0..1 (bottom → centre)
   let startY = 0, startP = 0;
-  let raf = 0, timers: number[] = [];
+  let raf = 0; const timers: number[] = [];
+  let disposed = false;
   const balls: Ball[] = []; let last = 0;
 
   const bigSize = () => Math.min(W * 0.78, 340);
@@ -87,6 +89,7 @@ export function mountBubbleIntro(host: HTMLElement, opts: IntroOptions): () => v
     W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr; canvas.height = H * dpr;
     if (state !== "done") place(p);
+    else if (reduced) { staticBalls(); draw(); }
   }
 
   // Spring the progress toward a target with a small overshoot, then run `after`.
@@ -119,48 +122,48 @@ export function mountBubbleIntro(host: HTMLElement, opts: IntroOptions): () => v
     timers.push(window.setTimeout(() => root.classList.add("bi-ready"), 1400));
   }
 
-  // Balls stream out of the bubble over ~2.4s instead of all at once.
-  const EMIT_MS = 2400;
+  // A short stream of handcrafted barber-tool orbs in two readable sizes.
+  const EMIT_MS = 1700;
   let emitStart = 0, emitted = 0, total = 0, emitX = 0, emitY = 0, emitR = 0;
   function spawnBalls(x: number, y: number, r: number) {
-    total = W < 400 ? 20 : 24; emitX = x; emitY = y; emitR = r * 0.5;
+    total = 18; emitX = x; emitY = y; emitR = r * 0.5;
     emitStart = last = performance.now();
     raf = requestAnimationFrame(physics);
   }
   function emit(now: number) {
-    // ease-in: a trickle first, then faster
-    const k = clamp((now - emitStart) / EMIT_MS, 0, 1), want = Math.round(total * (k * k * 0.6 + k * 0.4));
+    const k = clamp((now - emitStart) / EMIT_MS, 0, 1), want = Math.round(total * (1 - (1 - k) ** 2));
     while (emitted < want) {
-      const i = emitted++, [c1, c2] = PALETTE[i % PALETTE.length], isEmoji = i % 4 === 0;
-      const r = isEmoji ? 15 + Math.random() * 6 : 12 + Math.random() * 26;
-      // All balls are white, clear glass or black.
-      const mono = isEmoji ? null : MONO[i % MONO.length];
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, s = 140 + Math.random() * 260;
+      const i = emitted++, hero = i % 3 === 0, icon = hero ? Math.floor(i / 3) : i % 6;
+      const r = hero ? Math.min(W * .10, 43) : Math.min(W * .062, 25) * (.8 + Math.random() * .2);
+      const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, speed = 130 + Math.random() * 170;
       balls.push({
-        x: emitX + (Math.random() - 0.5) * emitR, y: emitY + (Math.random() - 0.5) * emitR,
-        vx: Math.cos(a) * s, vy: Math.sin(a) * s,
-        r, c1: mono ? mono[0] : c1, c2: mono ? mono[1] : c2, glass: mono === MONO[1], rot: Math.random() * 6, emoji: isEmoji ? EMOJI[(i / 4) % EMOJI.length | 0] : undefined,
-        cr: 2, born: now, ph: Math.random() * Math.PI * 2, fq: 0.6 + Math.random() * 0.8,
+        x: emitX + (Math.random() - .5) * emitR, y: emitY + (Math.random() - .5) * emitR,
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, cr: 2, icon, slot: i, hero,
+        rot: (Math.random() - .5) * .22, born: now, ph: Math.random() * Math.PI * 2, fq: .4 + Math.random() * .5,
       });
     }
   }
 
-  // Balls never settle: light upward buoyancy toward the top band plus a slow wandering force,
-  // so they keep drifting and bumping into each other.
+  // Gently settle in the top band, keeping the welcome text and both role buttons clear.
   function physics(now: number) {
     const dt = Math.min((now - last) / 1000, 0.032); last = now;
     emit(now);
-    const secs = now / 1000, band = H * 0.3, sub = 2;
+    const secs = now / 1000, band = Math.min(H * .3, 270), sub = 2;
     for (let s = 0; s < sub; s++) {
       const h = dt / sub;
       for (const b of balls) {
         const grow = clamp((now - b.born) / 600, 0, 1), r = b.r * (0.15 + 0.85 * (1 - (1 - grow) ** 3));
         b.cr = r;
-        const lift = b.y > band ? -420 : -420 * (b.y / band) + 220 * (1 - b.y / band);
+        const settle = clamp(((now - b.born) / 1000 - .6) / 1.4, 0, 1);
+        const target = b.hero ? ANCHORS[b.icon] : [.08 + ((b.slot * 7) % 17) / 20, .12 + ((b.slot * 11) % 19) / 23];
+        const tx = W * target[0], ty = 26 + Math.min(H * .29, 240) * target[1];
+        const buoyancy = b.y > band ? -420 : -420 * (b.y / band) + 220 * (1 - b.y / band);
+        const lift = buoyancy * (1 - settle) + ((ty - b.y) * 7 - b.vy * 2.5) * settle;
+        b.vx += ((tx - b.x) * 6 - b.vx * 2.5) * settle * h;
         b.vx += Math.sin(secs * b.fq * 1.7 + b.ph) * 40 * h;
         b.vy += (lift + Math.cos(secs * b.fq * 1.3 + b.ph) * 50) * h;
         b.vx *= 0.985; b.vy *= 0.985;
-        b.x += b.vx * h; b.y += b.vy * h; b.rot += b.vx * h * 0.01;
+        b.x += b.vx * h; b.y += b.vy * h; b.rot = clamp(b.rot + b.vx * h * .0007, -.22, .22);
         if (b.y - r < 0) { b.y = r; b.vy = Math.abs(b.vy) * 0.6; }
         if (b.x - r < 0) { b.x = r; b.vx = Math.abs(b.vx) * 0.7; }
         if (b.x + r > W) { b.x = W - r; b.vx = -Math.abs(b.vx) * 0.7; }
@@ -174,40 +177,50 @@ export function mountBubbleIntro(host: HTMLElement, opts: IntroOptions): () => v
         if (rel < 0) { const imp = rel * 0.85; a.vx += nx * imp; a.vy += ny * imp; b.vx -= nx * imp; b.vy -= ny * imp; }
       }
     }
+    for (const b of balls) {
+      if (now - b.born > 1500) {
+        const bottom = Math.max(b.cr * 2, Math.min(H * .38, H / 2 - 90)) - b.cr;
+        if (b.y > bottom) { b.y = bottom; b.vy = Math.min(b.vy, 0); }
+      }
+    }
     draw();
-    raf = requestAnimationFrame(physics);
+    if (!disposed) raf = requestAnimationFrame(physics);
+  }
+
+  function staticBalls() {
+    balls.length = 0;
+    const radius = Math.min(W * .085, H * .065, 38);
+    for (let i = 0; i < 6; i++) balls.push({
+      x: W * (.2 + (i % 3) * .3), y: 24 + radius + Math.floor(i / 3) * radius * 2.3,
+      vx: 0, vy: 0, r: radius, cr: radius, icon: i, slot: i, hero: true, rot: 0, born: 0, ph: 0, fq: 0,
+    });
   }
 
   function draw() {
+    if (disposed) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    for (const b of balls) {
-      const R = b.cr, bob = performance.now() / 1000 * b.fq * 2 + b.ph, X = b.x + Math.cos(bob * 0.7) * 2, Y = b.y + Math.sin(bob) * 4;
-      if (b.emoji) {
-        ctx.save(); ctx.translate(X, Y); ctx.rotate(b.rot);
-        ctx.font = `${R * 1.7}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(b.emoji, 0, R * 0.08);
-        ctx.restore(); continue;
+    for (const b of [...balls].sort((a, b) => a.r - b.r)) {
+      const R = b.cr, bob = reduced ? 0 : performance.now() / 1000 * b.fq * 2 + b.ph;
+      const X = b.x + (reduced ? 0 : Math.cos(bob * .7) * 2), Y = b.y + Math.sin(bob) * 3;
+      ctx.save(); ctx.translate(X, Y); ctx.rotate(b.rot);
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
+      if (atlas.complete && atlas.naturalWidth) {
+        // Six 512px cells. The 448px crop includes each glass rim; clipping removes the outer halo.
+        const cell = atlas.naturalWidth / 3, crop = cell * .875, pad = (cell - crop) / 2;
+        ctx.clip();
+        ctx.drawImage(atlas, (b.icon % 3) * cell + pad, Math.floor(b.icon / 3) * cell + pad, crop, crop, -R, -R, R * 2, R * 2);
+      } else {
+        // Graceful glass fallback while the atlas loads, or if the image request fails.
+        const glass = ctx.createRadialGradient(-R * .35, -R * .4, 0, 0, 0, R);
+        glass.addColorStop(0, "rgba(255,245,218,.5)"); glass.addColorStop(.65, "rgba(46,82,100,.12)"); glass.addColorStop(1, "rgba(199,169,125,.65)");
+        ctx.fillStyle = glass; ctx.fill(); ctx.strokeStyle = "rgba(199,169,125,.7)"; ctx.lineWidth = 1; ctx.stroke();
       }
-      if (b.glass) {
-        const gg = ctx.createRadialGradient(X - R * 0.3, Y - R * 0.35, R * 0.1, X, Y, R);
-        gg.addColorStop(0, "rgba(255,255,255,.55)"); gg.addColorStop(0.7, "rgba(255,255,255,.08)"); gg.addColorStop(1, "rgba(200,215,235,.45)");
-        ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fillStyle = gg; ctx.fill();
-        ctx.lineWidth = 1; ctx.strokeStyle = "rgba(140,150,165,.45)"; ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(X - R * 0.32, Y - R * 0.42, R * 0.3, R * 0.16, -0.5, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill(); continue;
-      }
-      const gr = ctx.createRadialGradient(X - R * 0.35, Y - R * 0.4, R * 0.1, X, Y, R);
-      gr.addColorStop(0, b.c2); gr.addColorStop(0.55, b.c1); gr.addColorStop(1, shade(b.c1));
-      ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fillStyle = gr; ctx.fill();
-      ctx.beginPath(); ctx.ellipse(X - R * 0.32, Y - R * 0.42, R * 0.32, R * 0.18, -0.5, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill();
+      ctx.restore();
     }
   }
-  const shade = (hex: string) => {
-    const n = parseInt(hex.slice(1), 16), f = 0.7;
-    return `rgb(${((n >> 16) & 255) * f | 0},${((n >> 8) & 255) * f | 0},${(n & 255) * f | 0})`;
-  };
+  const onAtlasLoad = () => { if (!disposed && reduced && state === "done") draw(); };
+  atlas.addEventListener("load", onAtlasLoad);
 
   // Drag anywhere on the screen to move the bubble up.
   function onDown(e: PointerEvent) {
@@ -250,10 +263,11 @@ export function mountBubbleIntro(host: HTMLElement, opts: IntroOptions): () => v
   bubble.addEventListener("keydown", onKey);
   const ro = new ResizeObserver(resize); ro.observe(root);
   resize();
-  if (reduced) { p = 1; place(1); state = "done"; root.classList.add("bi-flying", "bi-popped", "bi-ready"); }
-  else requestAnimationFrame(() => root.classList.add("bi-in"));
+  if (reduced) { p = 1; place(1); state = "done"; root.classList.add("bi-flying", "bi-popped", "bi-ready"); staticBalls(); draw(); }
+  else raf = requestAnimationFrame(() => root.classList.add("bi-in"));
 
   return () => {
+    disposed = true; atlas.removeEventListener("load", onAtlasLoad);
     cancelAnimationFrame(raf); timers.forEach(clearTimeout); ro.disconnect();
     root.remove();
   };

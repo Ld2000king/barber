@@ -13,7 +13,7 @@ html[data-theme="dark"] .bi-accent{background-image:linear-gradient(100deg,#f5f5
 .bi-root:not(.bi-in):not(.bi-ready) .bi-a{opacity:0!important}
 .bi-root>.bi-b{opacity:0;filter:blur(10px);transform:translateY(10px) scale(.96);transition:opacity 1.1s cubic-bezier(.23,1,.32,1) .3s,filter 1.1s .3s,transform 1.2s cubic-bezier(.23,1,.32,1)}
 .bi-popped>.bi-b{opacity:1;filter:none;transform:none}
-.bi-ready>.bi-b{transform:translateY(-34px)}
+.bi-ready>.bi-b{transform:translateY(20px)}
 .bi-balls{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* bubble */
@@ -23,9 +23,9 @@ html[data-theme="dark"] .bi-accent{background-image:linear-gradient(100deg,#f5f5
 .bi-lens{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:var(--bi-bg);box-shadow:0 24px 60px rgba(90,70,40,.16),0 4px 14px rgba(90,70,40,.08)}
 .bi-lens-inner{position:absolute;top:0;left:0;will-change:transform}
 .bi-b-lens{opacity:1}
-.bi-b-lens .bi-head,.bi-b-lens .bi-sub{filter:saturate(1.6);text-shadow:-4px 0 rgba(255,0,120,.5),4px 0 rgba(0,180,255,.5),0 3px rgba(255,200,0,.45),0 -3px rgba(90,230,80,.4)}
+.bi-b-lens .bi-head,.bi-b-lens .bi-sub{filter:none;text-shadow:-1px 0 rgba(199,169,125,.4),1px 0 rgba(46,130,140,.25)}
 .bi-b-lens .bi-head{color:color-mix(in srgb,var(--bi-fg) 80%,transparent)}
-.bi-rim{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from 0deg,#ff7ad9,#ffd36e,#8cff7a,#6ee7ff,#9b7bff,#ff7ad9);-webkit-mask:radial-gradient(circle,transparent 62%,#000 74%,#000 100%);mask:radial-gradient(circle,transparent 62%,#000 74%,#000 100%);opacity:.38;filter:blur(3px);animation:bi-spin 9s linear infinite}
+.bi-rim{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from 0deg,#f4e4c4,#c7a97d,#527e87,#d6b988,#2e5264,#f4e4c4);-webkit-mask:radial-gradient(circle,transparent 62%,#000 74%,#000 100%);mask:radial-gradient(circle,transparent 62%,#000 74%,#000 100%);opacity:.48;filter:blur(1.5px);animation:bi-spin 9s linear infinite}
 .bi-shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 34% 22% at 32% 22%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%),radial-gradient(ellipse 20% 10% at 70% 84%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%),radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,rgba(255,255,255,.55) 86%,rgba(255,255,255,.85) 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),inset 0 -18px 40px rgba(255,255,255,.35)}
 .bi-popped .bi-bubble{opacity:0;scale:.55;transition:opacity 1.6s cubic-bezier(.4,0,.2,1) .25s,scale 2.2s cubic-bezier(.23,1,.32,1);pointer-events:none}
 .bi-popped .bi-lens-inner{opacity:0!important;transition:opacity .5s}
@@ -40,3 +40,5 @@ html[data-theme="dark"] .bi-accent{background-image:linear-gradient(100deg,#f5f5
 .bi-btn span{font-size:18px;line-height:1}
 .bi-btn-dark{background:var(--bi-fg);color:var(--bi-bg);border-color:transparent}
 @media(prefers-reduced-motion:reduce){.bi-rim{animation:none}}
+
+@media(prefers-reduced-motion:reduce){.bi-root *{transition:none!important;animation:none!important}}
